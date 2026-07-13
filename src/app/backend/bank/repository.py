@@ -58,11 +58,24 @@ def _to_resource(row: asyncpg.Record) -> Resource:
     return Resource(**dict(row))
 
 
+def _strip_nul(value):
+    """Postgres text/jsonb cannot store U+0000; fetched web text sometimes can."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, list):
+        return [_strip_nul(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_strip_nul(item) for item in value)
+    if isinstance(value, dict):
+        return {_strip_nul(key): _strip_nul(item) for key, item in value.items()}
+    return value
+
+
 # ---------- Serving (Layer 2) ----------
 
 async def get_active_resources(
     tags: list[str] | None = None,
-    status_in: tuple[str, ...] = ("valid", "unverified", "unverifiable"),
+    status_in: tuple[str, ...] = ("valid",),
     limit: int = 8,
 ) -> list[Resource]:
     """Rows whose status is allowed and whose tags overlap the requested tags.
@@ -80,113 +93,6 @@ async def get_active_resources(
     """
     async with _pool.acquire() as conn:
         rows = await conn.fetch(sql, list(status_in), tags, limit)
-    return [_to_resource(r) for r in rows]
-
-
-async def get_directory_resources(
-    tags: list[str] | None = None,
-    school_code: str | None = "ccny",
-    limit: int = 8,
-) -> list[Resource]:
-    """Fallback serving path for the public directory tables.
-
-    `/admin` and `/resources` manage these rows separately from `resource_bank`.
-    When the AI bank has no valid matches, the chat agent should still be able
-    to answer from active curated scholarships/resources/mentorships.
-    """
-    sql = """
-        with directory as (
-          select
-            id,
-            name,
-            description,
-            url,
-            category,
-            authority,
-            1::smallint as source_tier,
-            array_remove(array_cat(eligibility_tags, array['scholarship', category]), null) as tags,
-            null::date as deadline,
-            null::text as deadline_type,
-            case when coalesce(link_status, 'ok') in ('broken', 'timeout') then 'stale' else 'valid' end as status,
-            link_checked_at as last_verified_at,
-            jsonb_build_object('source', 'scholarships', 'link_status', coalesce(link_status, 'unknown')) as verification,
-            'directory'::text as added_by,
-            created_at,
-            updated_at,
-            schools,
-            0 as source_order
-          from scholarships
-          where status = 'active'
-            and nullif(trim(url), '') is not null
-            and coalesce(link_status, 'ok') not in ('broken', 'timeout')
-
-          union all
-
-          select
-            id,
-            name,
-            description,
-            url,
-            category,
-            authority,
-            2::smallint as source_tier,
-            array_remove(array_cat(eligibility_tags, array[category]), null) as tags,
-            null::date as deadline,
-            null::text as deadline_type,
-            case when coalesce(link_status, 'ok') in ('broken', 'timeout') then 'stale' else 'valid' end as status,
-            link_checked_at as last_verified_at,
-            jsonb_build_object('source', 'resources', 'link_status', coalesce(link_status, 'unknown')) as verification,
-            'directory'::text as added_by,
-            created_at,
-            updated_at,
-            schools,
-            1 as source_order
-          from resources
-          where status = 'active'
-            and nullif(trim(url), '') is not null
-            and coalesce(link_status, 'ok') not in ('broken', 'timeout')
-
-          union all
-
-          select
-            id,
-            name,
-            description,
-            url,
-            category,
-            authority,
-            2::smallint as source_tier,
-            array_remove(array[category, 'general'], null) as tags,
-            null::date as deadline,
-            null::text as deadline_type,
-            case when coalesce(link_status, 'ok') in ('broken', 'timeout') then 'stale' else 'valid' end as status,
-            link_checked_at as last_verified_at,
-            jsonb_build_object('source', 'mentorships', 'link_status', coalesce(link_status, 'unknown')) as verification,
-            'directory'::text as added_by,
-            created_at,
-            updated_at,
-            schools,
-            2 as source_order
-          from mentorships
-          where status = 'active'
-            and nullif(trim(url), '') is not null
-            and coalesce(link_status, 'ok') not in ('broken', 'timeout')
-        )
-        select id, name, description, url, category, authority, source_tier,
-               tags, deadline, deadline_type, status, last_verified_at,
-               verification, added_by, created_at, updated_at
-        from directory
-        where ($1::text[] is null or tags && $1)
-          and (
-            $2::text is null
-            or coalesce(array_length(schools, 1), 0) = 0
-            or $2 = any(schools)
-          )
-        order by source_order asc, source_tier asc, updated_at desc
-        limit $3
-    """
-    async with _pool.acquire() as conn:
-        rows = await conn.fetch(sql, tags, school_code, limit)
     return [_to_resource(r) for r in rows]
 
 
@@ -213,7 +119,13 @@ async def set_status(
     """
     async with _pool.acquire() as conn:
         await conn.execute(
-            sql, resource_id, status, verification, last_verified_at, deadline, deadline_type
+            sql,
+            resource_id,
+            status,
+            _strip_nul(verification),
+            last_verified_at,
+            deadline,
+            deadline_type,
         )
 
 
@@ -225,6 +137,7 @@ async def resources_due_for_verification(
     sql = f"""
         select {_COLUMNS} from resource_bank
         where status != 'pending_review'
+          and coalesce(verification->>'reason', '') != 'Imported from archived directory row.'
           and (
                 status = 'unverified'
                 or last_verified_at is null
@@ -264,18 +177,31 @@ async def find_similar(embedding: list[float], threshold: float = 0.15) -> Resou
     return None
 
 
-async def insert_candidate(candidate, embedding: list[float], tier: int = 2) -> None:
-    """Web-discovered candidates land as pending_review (human gate);
-    they only become servable after approve() + a verifier pass."""
+async def insert_candidate(
+    candidate,
+    embedding: list[float],
+    tier: int = 2,
+    status: str = "pending_review",
+) -> None:
+    """Discovered candidates land in review or verifier queue.
+
+    They only become servable after the verifier marks them valid.
+    """
     sql = """
         insert into resource_bank (name, description, url, tags, source_tier, status, embedding, added_by)
-        values ($1, $2, $3, $4, $5, 'pending_review', $6, 'discovery')
+        values ($1, $2, $3, $4, $5, $6, $7, 'discovery')
         on conflict (url) do nothing
     """
     async with _pool.acquire() as conn:
         await conn.execute(
-            sql, candidate.name, candidate.description, candidate.url,
-            candidate.tags, tier, embedding,
+            sql,
+            _strip_nul(candidate.name),
+            _strip_nul(candidate.description),
+            _strip_nul(candidate.url),
+            _strip_nul(candidate.tags),
+            tier,
+            status,
+            embedding,
         )
 
 
