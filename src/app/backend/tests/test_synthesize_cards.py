@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from agent import SYSTEM_PROMPT
 from bank.models import Resource
 from server import ResourceCardOut
-from serving.synthesize import to_card
+from serving.synthesize import SYNTH_SYSTEM, to_card
 
 
 def test_to_card_includes_stable_resource_id() -> None:
@@ -37,3 +38,10 @@ def test_resource_card_allows_legacy_url_only_payloads() -> None:
     )
 
     assert card.id is None
+
+
+def test_answer_prompts_keep_resource_urls_out_of_chat_prose() -> None:
+    instruction = "Do not include URLs or Markdown links"
+
+    assert instruction in SYNTH_SYSTEM
+    assert instruction in SYSTEM_PROMPT

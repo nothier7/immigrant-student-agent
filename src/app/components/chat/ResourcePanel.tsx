@@ -22,7 +22,7 @@ export default function ResourcePanel({ store }: { store: ConversationResourceSt
       aria-label="Conversation resources"
       className="sticky top-[4.75rem] hidden max-h-[calc(100dvh-6rem)] min-h-[24rem] w-[22rem] shrink-0 flex-col overflow-hidden rounded-[1.75rem] border border-line bg-card/95 shadow-[0_24px_70px_rgba(2,6,23,0.08)] backdrop-blur lg:flex"
     >
-      <div className="border-b border-line bg-[radial-gradient(circle_at_top_right,rgb(var(--primary)/0.12),transparent_52%)] px-4 pb-3.5 pt-4">
+      <div data-testid="resource-panel-header" className="border-b border-line px-4 pb-3.5 pt-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-primary/10 text-primary">

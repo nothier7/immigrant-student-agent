@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import Chat from "./Chat";
 
+const inclusiveHeading =
+  "Hi — ask about tuition, scholarships, and support for immigrant, first-generation, and underrepresented students.";
+
 const dreamAct = {
   id: "resource-1",
   name: "NYS DREAM Act",
@@ -29,6 +32,18 @@ afterEach(() => {
 });
 
 describe("Chat resource workspace", () => {
+  it("keeps the empty state focused on a single question input", () => {
+    render(<Chat />);
+
+    expect(screen.getByRole("heading", { name: inclusiveHeading })).toBeInTheDocument();
+    expect(screen.queryByText(/for CCNY students/i)).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Ask a question…")).toBeInTheDocument();
+    expect(screen.queryByText("Try one:")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "In-state tuition?" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Scholarships for DACA" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "NYS Dream Act" })).not.toBeInTheDocument();
+  });
+
   it("keeps cards outside messages and accumulates unique resources across turns", async () => {
     const fetchMock = vi
       .fn()
@@ -48,7 +63,7 @@ describe("Chat resource workspace", () => {
     const user = userEvent.setup();
     render(<Chat />);
 
-    await user.click(screen.getByRole("button", { name: "In-state tuition?" }));
+    await user.type(screen.getByPlaceholderText("Ask a question…"), "In-state tuition?{enter}");
     await screen.findByText("Start with the DREAM Act application.");
 
     const transcript = screen.getByTestId("chat-transcript");
@@ -76,12 +91,39 @@ describe("Chat resource workspace", () => {
     const user = userEvent.setup();
     render(<Chat />);
 
-    await user.click(screen.getByRole("button", { name: "NYS Dream Act" }));
+    await user.type(screen.getByPlaceholderText("Ask a question…"), "NYS Dream Act{enter}");
     const panel = await screen.findByRole("complementary", { name: "Conversation resources" });
 
     await user.type(screen.getByPlaceholderText("Ask a follow-up…"), "What else?{enter}");
     await screen.findByText("Couldn't reach the server. Please try again in a moment.");
 
     await waitFor(() => expect(within(panel).getByText("NYS DREAM Act")).toBeInTheDocument());
+  });
+
+  it("keeps resource URLs out of the transcript while preserving the panel link", async () => {
+    const resourceUrl = "https://www.hesc.ny.gov/applying-aid/nys-dream-act/";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        response(
+          `Use [NYS DREAM Act](${resourceUrl}) to apply.\n\n${resourceUrl}`,
+          [dreamAct]
+        )
+      )
+    );
+    const user = userEvent.setup();
+    render(<Chat />);
+
+    await user.type(screen.getByPlaceholderText("Ask a question…"), "How do I apply?{enter}");
+    const transcript = await screen.findByTestId("chat-transcript");
+    const panel = await screen.findByRole("complementary", { name: "Conversation resources" });
+
+    expect(within(transcript).getByText("NYS DREAM Act")).toBeInTheDocument();
+    expect(within(transcript).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(transcript).queryByText(resourceUrl)).not.toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: /NYS DREAM Act/ })).toHaveAttribute(
+      "href",
+      "https://www.hesc.ny.gov/applying-aid/nys-dream-act"
+    );
   });
 });
