@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Children, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, Lock } from "lucide-react";
 import ReactMarkdown from "react-markdown";
@@ -33,9 +33,8 @@ type Profile = { has_instate?: boolean | null };
 
 /* ---------- helpers ---------- */
 
-const SUGGESTIONS = ["In-state tuition?", "Scholarships for DACA", "NYS Dream Act"];
-
 const SID_KEY = "agent_sid_home";
+const BARE_URL_LABEL = /^(?:https?:\/\/|www\.)/i;
 
 /* ---------- component ---------- */
 
@@ -164,7 +163,8 @@ export default function Chat() {
           </p>
 
           <h1 className="mt-4 text-2xl font-bold leading-snug tracking-tight text-heading md:text-[1.7rem]">
-            Hi — ask about tuition, scholarships, or aid for CCNY students.
+            Hi — ask about tuition, scholarships, and support for immigrant, first-generation, and underrepresented
+            students.
           </h1>
 
           <form
@@ -191,22 +191,6 @@ export default function Chat() {
               <ArrowUp className="h-4.5 w-4.5" />
             </button>
           </form>
-
-          <div className="mt-5">
-            <p className="text-xs text-text/60">Try one:</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => ask(s)}
-                  className="rounded-full border border-line bg-bg px-3.5 py-1.5 text-sm text-text transition-colors hover:border-primary/50 hover:text-heading"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
 
           <p className="mt-6 text-[11px] leading-relaxed text-text/50">
             Informational guidance only — not legal advice. También puedes escribir en español.
@@ -369,21 +353,21 @@ function Markdown({ content }: { content: string }) {
         h1: ({ children }) => <h2 className="mt-1 text-base font-bold text-heading">{children}</h2>,
         h2: ({ children }) => <h3 className="mb-2 mt-4 text-sm font-semibold text-heading">{children}</h3>,
         h3: ({ children }) => <h4 className="mb-2 mt-3 text-sm font-semibold text-heading">{children}</h4>,
-        p: ({ children }) => <p className="mb-3 mt-1 text-[15px] leading-relaxed text-text">{children}</p>,
+        p: ({ children }) => (
+          <p className="mb-3 mt-1 text-[15px] leading-relaxed text-text empty:hidden">{children}</p>
+        ),
         ul: ({ children }) => <ul className="mb-3 ml-5 mt-2 list-disc space-y-1 text-text">{children}</ul>,
         ol: ({ children }) => <ol className="mb-3 ml-5 mt-2 list-decimal space-y-1 text-text">{children}</ol>,
         li: ({ children }) => <li className="text-[15px] leading-relaxed text-text [&>p]:mt-1">{children}</li>,
         strong: ({ children }) => <strong className="font-semibold text-heading">{children}</strong>,
-        a: ({ href, children }) => (
-          <a
-            href={href || "#"}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary underline underline-offset-2 hover:opacity-80"
-          >
-            {children}
-          </a>
-        ),
+        a: ({ children }) => {
+          const label = Children.toArray(children)
+            .filter((child): child is string | number => typeof child === "string" || typeof child === "number")
+            .join("")
+            .trim();
+          if (!label || BARE_URL_LABEL.test(label)) return null;
+          return <span className="font-medium text-heading">{children}</span>;
+        },
         code: ({ children }) => (
           <code className="rounded border border-line bg-card px-1 py-0.5 text-[12px]">{children}</code>
         ),

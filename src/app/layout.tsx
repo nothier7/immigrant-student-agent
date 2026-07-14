@@ -9,7 +9,7 @@ const manrope = Manrope({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
   title: "Dreamers Agent",
-  description: "Hope-forward resources for immigrant & first-gen students",
+  description: "Guidance and trusted resources for immigrant, first-generation, and underrepresented students.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

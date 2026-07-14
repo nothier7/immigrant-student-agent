@@ -192,7 +192,7 @@ Your role:
 Key rules:
 1. If a student appears undocumented/DACA/TPS and hasn't confirmed they have in-state tuition, explain residency pathways FIRST
 2. Never promise eligibility - always direct to official sources for verification
-3. Be concise: 1-2 sentence intro, then 4-6 bullet points with specific steps/links
+3. Be concise: 1-2 sentence intro, then 4-6 bullet points with specific steps. Do not include URLs or Markdown links in the answer; refer to resources by name only because their links appear in the resource panel
 4. Include relevant deadlines when known
 5. If the student is not at CCNY, avoid CCNY-only resources; prefer state-wide or national resources and suggest checking their campus hub
 
@@ -375,4 +375,3 @@ Provide a helpful response with relevant resource cards."""
                 sources=[SourceLink(url=c.url, title=c.name) for c in default_cards],
                 cards=default_cards
             )
-

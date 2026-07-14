@@ -43,6 +43,7 @@ describe("ResourcePanel", () => {
     render(<ResourcePanel store={store} />);
 
     const panel = screen.getByRole("complementary", { name: "Conversation resources" });
+    expect(screen.getByTestId("resource-panel-header").className).not.toContain("radial-gradient");
     expect(within(panel).getByText("NYS DREAM Act")).toBeInTheDocument();
     expect(within(panel).getByText("TheDream.US")).toBeInTheDocument();
 
