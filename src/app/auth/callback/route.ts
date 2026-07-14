@@ -4,7 +4,7 @@ import { createSupabaseServer } from "@/lib/supabase-server";
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const error = searchParams.get("error");
-  const redirectTo = searchParams.get("redirect") || "/ccny";
+  const redirectTo = searchParams.get("redirect") || "/";
 
   if (error) {
     return NextResponse.redirect(new URL(`/auth/error?message=${encodeURIComponent(error)}`, req.url));

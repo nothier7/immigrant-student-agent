@@ -1,10 +1,8 @@
 import Header from "@/app/components/Header";
 import Footer from "@/app/components/Footer";
-import AgentChat from "@/app/ccny/AgentChat";
 import ResourceCard, { type ResourceItem, type ResourceKind, type Scope } from "@/app/components/ResourceCard";
 import { createSupabaseServer } from "@/lib/supabase-server";
 import Link from "next/link";
-import { Suspense } from "react";
 
 function toScope(schools: string[] | null | undefined): Scope {
   const arr = (schools ?? []).map((s) => s.toLowerCase());
@@ -118,6 +116,8 @@ export default async function SchoolHubPage({ params }: { params: Promise<{ code
     );
 
     const featured = scoped.slice(0, 6);
+    // This is a force-dynamic server route; deadline filtering is evaluated per request.
+    // eslint-disable-next-line react-hooks/purity
     const now = Date.now();
     const upcoming = scoped
       .map((i) => ({ item: i, d: parseDeadline(i.deadline) }))
@@ -181,24 +181,12 @@ export default async function SchoolHubPage({ params }: { params: Promise<{ code
             >
               Submit a resource
             </Link>
-          </div>
-        </section>
-
-        {/* Ask the Agent */}
-        <section className="mb-8">
-          <h2 className="text-lg font-semibold text-heading">Ask the Agent</h2>
-          <p className="mt-1 text-sm text-text/80">
-            Ask about in-state tuition, NYS DREAM Act/TAP, scholarships, grants, or school resources.
-          </p>
-          {schoolCode !== "ccny" && (
-            <div className="mt-2 rounded-2xl border border-[color:rgb(var(--glass-border)/0.18)] bg-card p-3 text-xs text-text/70">
-              This chat uses state-wide and national guidance. For campus-specific details, use the links above or submit a resource.
-            </div>
-          )}
-          <div className="mt-3">
-            <Suspense fallback={<div className="text-sm text-text/70">Loading chat…</div>}>
-              <AgentChat schoolCode={schoolCode} />
-            </Suspense>
+            <Link
+              className="rounded-2xl border border-primary/25 bg-primary/10 px-3 py-1.5 text-sm font-semibold text-primary hover:bg-primary/15"
+              href="/"
+            >
+              Ask the agent
+            </Link>
           </div>
         </section>
 

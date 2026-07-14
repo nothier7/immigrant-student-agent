@@ -68,6 +68,9 @@ class Source(BaseModel):
     title: Optional[str] = None
 
 class ResourceCardOut(BaseModel):
+    # Resource-bank cards carry a stable id. Keep this optional while the
+    # legacy static-context fallback still emits URL-addressed cards.
+    id: Optional[str] = None
     name: str
     url: str
     category: str

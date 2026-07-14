@@ -2,7 +2,7 @@
 
 An AI assistant that helps City College of New York (CCNY) immigrant/undocumented students navigate in‑state (resident) tuition, NYS Dream Act/TAP, scholarships, and on‑campus resources.
 
-Quick link to try locally: http://localhost:3000/ccny
+Quick link to try locally: http://localhost:3000/
 
 > This tool provides informational guidance only and is not legal advice. Always verify with official CCNY/CUNY/HESC sources.
 
@@ -317,7 +317,7 @@ supabase db push     # or run the two SQL files in supabase/migrations manually
 npm run dev          # Next.js on :3000, FastAPI on :8001
 ```
 
-Then open http://localhost:3000/ccny.
+Then open http://localhost:3000/.
 
 Background jobs (run from `src/app/backend`):
 
@@ -357,7 +357,7 @@ Base: `http://127.0.0.1:8001`
 | `POST /admin/approve/{id}` | `pending_review → unverified` |
 | `POST /admin/reject/{id}` | delete candidate |
 
-Cards now carry a `verified` flag (`status == "valid"`), in addition to the existing `name/url/category/why/deadline/authority` fields. The Next.js route `/api/ccny` proxies `/chat` unchanged.
+Resource-bank cards carry a stable `id` and a `verified` flag (`status == "valid"`), in addition to `name/url/category/why/deadline/authority`. Legacy fallback cards may omit `id`; the client uses their canonical URL for deduplication. The Next.js route `/api/ccny` proxies `/chat` unchanged.
 
 ## 13. Tests
 

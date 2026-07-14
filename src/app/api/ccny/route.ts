@@ -12,6 +12,7 @@ const TIMEOUT_MS = Number(process.env.CCNY_API_TIMEOUT_MS ?? 30000);
 
 type Source = { url: string; title?: string | null };
 export type UICard = {
+  id?: string;
   name: string;
   url: string;
   category: string;
@@ -32,24 +33,67 @@ type ChatResp = {
   error?: string;
 };
 
+const FALLBACK_CARDS = [
+  {
+    id: "fallback:ccny-immigrant-student-center",
+    name: "CCNY Immigrant Student Center",
+    url: "https://www.ccny.cuny.edu/immigrantstudentcenter",
+    category: "advising",
+    authority: "CCNY",
+  },
+  {
+    id: "fallback:ccny-in-state-tuition",
+    name: "Qualifying for New York State Tuition",
+    url: "https://www.ccny.cuny.edu/immigrantstudentcenter/qualifying-state-tuition",
+    category: "tuition",
+    authority: "CCNY",
+  },
+  {
+    id: "fallback:ccny-scholarships",
+    name: "CCNY Immigrant Student Scholarships",
+    url: "https://www.ccny.cuny.edu/immigrantstudentcenter/scholarships",
+    category: "scholarship",
+    authority: "CCNY",
+  },
+  {
+    id: "fallback:ccny-financial-aid",
+    name: "CCNY Financial Aid Resources",
+    url: "https://www.ccny.cuny.edu/immigrantstudentcenter/financial-aid",
+    category: "financial-aid",
+    authority: "CCNY",
+  },
+  {
+    id: "fallback:nys-dream-act",
+    name: "NYS DREAM Act",
+    url: "https://www.hesc.ny.gov/applying-aid/nys-dream-act/",
+    category: "financial-aid",
+    authority: "HESC",
+  },
+  {
+    id: "fallback:thedream-us",
+    name: "TheDream.US",
+    url: "https://www.thedream.us/",
+    category: "scholarship",
+    authority: "TheDream.US",
+  },
+  {
+    id: "fallback:immigrants-rising-scholarships",
+    name: "Immigrants Rising Scholarship Resources",
+    url: "https://immigrantsrising.org/resource/scholarships/",
+    category: "scholarship",
+    authority: "Immigrants Rising",
+  },
+] satisfies UICard[];
+
 function fallback(sessionId?: string): ChatResp {
-  // Same links as server-side fallback so the UI stays consistent
-  const sources: Source[] = [
-    { url: "https://www.ccny.cuny.edu/immigrantstudentcenter" },
-    { url: "https://www.ccny.cuny.edu/immigrantstudentcenter/qualifying-state-tuition" },
-    { url: "https://www.ccny.cuny.edu/immigrantstudentcenter/scholarships" },
-    { url: "https://www.ccny.cuny.edu/immigrantstudentcenter/financial-aid" },
-    { url: "https://www.hesc.ny.gov/applying-aid/nys-dream-act/" },
-    { url: "https://www.thedream.us/" },
-    { url: "https://immigrantsrising.org/resource/scholarships/" },
-  ];
+  const sources = FALLBACK_CARDS.map(({ name, url }) => ({ title: name, url }));
 
   return {
     session_id: sessionId,
     answer_text:
       "Our server is waking up and fetching sources. Here are key links to get you started right now.",
     sources,
-    cards: [],
+    cards: FALLBACK_CARDS,
   };
 }
 

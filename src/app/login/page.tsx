@@ -16,7 +16,7 @@ export default async function LoginPage({
 
   const error = typeof sp.error === "string" ? sp.error : undefined;
   const email = typeof sp.email === "string" ? sp.email : "";
-  const redirect = typeof sp.redirect === "string" ? sp.redirect : "/ccny";
+  const redirect = typeof sp.redirect === "string" ? sp.redirect : "/";
 
   return (
     <div className="min-h-screen bg-bg text-text antialiased">

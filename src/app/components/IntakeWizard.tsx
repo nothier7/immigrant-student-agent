@@ -11,7 +11,7 @@ type Props = {
   initialSchoolCode?: string;
   schools?: School[];
   /** When set, always push answers as query params to this path (in-place apply)
-      instead of routing to /ccny, /schools/[code], or /resources. */
+      instead of routing home, to /schools/[code], or to /resources. */
   targetPath?: string;
   /** Called after answers are applied (e.g. to collapse the panel). */
   onApplied?: () => void;
@@ -98,7 +98,7 @@ export default function IntakeWizard({ variant = "hero", initialSchoolCode, scho
       router.push(`/resources?school=all-cuny`);
       return;
     }
-    const target = school === "ccny" ? "/ccny" : `/schools/${encodeURIComponent(school)}`;
+    const target = school === "ccny" ? "/" : `/schools/${encodeURIComponent(school)}`;
     router.push(`${target}?${params.toString()}`);
   }
 
@@ -196,4 +196,3 @@ export default function IntakeWizard({ variant = "hero", initialSchoolCode, scho
     </section>
   );
 }
-
