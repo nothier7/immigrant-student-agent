@@ -55,6 +55,7 @@ def to_card(r: Resource) -> dict:
     """Build a card from the DB row, not the model. The model only chooses
     WHICH resources to show; it can't fabricate a factual field."""
     return {
+        "id": str(r.id),
         "name": r.name,
         "url": r.url,
         "category": r.category,

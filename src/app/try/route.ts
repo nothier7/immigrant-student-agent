@@ -6,7 +6,6 @@ export async function GET(req: NextRequest) {
   const { data } = await supabase.auth.getUser();
   const isAuthed = !!data.user;
 
-  const dest = isAuthed ? "/ccny" : `/login?redirect=${encodeURIComponent("/ccny")}`;
+  const dest = isAuthed ? "/" : `/login?redirect=${encodeURIComponent("/")}`;
   return NextResponse.redirect(new URL(dest, req.url));
 }
-

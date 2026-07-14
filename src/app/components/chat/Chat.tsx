@@ -2,36 +2,29 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUp, BadgeCheck, Lock } from "lucide-react";
+import { ArrowUp, Lock } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-/* ---------- types ---------- */
+import ResourceBottomSheet from "./ResourceBottomSheet";
+import ResourcePanel from "./ResourcePanel";
+import type { ResourceCardPayload } from "./conversation-resources";
+import { useConversationResources } from "./useConversationResources";
 
-type Card = {
-  name: string;
-  url: string;
-  category: string;
-  why?: string | null;
-  deadline?: string | null;
-  authority?: string | null;
-  tags?: string[];
-  verified?: boolean;
-  verified_at?: string | null;
-};
+/* ---------- types ---------- */
 
 type ChatResp = {
   session_id?: string;
   ask?: string | null;
   answer_text?: string | null;
-  cards?: Card[];
+  cards?: ResourceCardPayload[];
   error?: string;
 };
 
 type Msg = {
   role: "user" | "assistant";
   text: string;
-  cards?: Card[];
+  hasResources?: boolean;
   /** true when this assistant message is the residency clarifying question */
   isAsk?: boolean;
 };
@@ -41,31 +34,6 @@ type Profile = { has_instate?: boolean | null };
 /* ---------- helpers ---------- */
 
 const SUGGESTIONS = ["In-state tuition?", "Scholarships for DACA", "NYS Dream Act"];
-
-const TAG_LABELS: Record<string, string> = {
-  daca: "DACA",
-  undocumented: "Undocumented OK",
-  "in-state-tuition": "In-state tuition",
-  "financial-aid": "Financial aid",
-  scholarship: "Scholarship",
-  "work-authorization": "Work authorization",
-};
-
-function tagChips(card: Card): string[] {
-  const fromTags = (card.tags ?? [])
-    .map((t) => TAG_LABELS[t])
-    .filter((t): t is string => Boolean(t));
-  if (fromTags.length) return fromTags.slice(0, 3);
-  return card.category ? [card.category] : [];
-}
-
-function relTime(iso?: string | null): string | null {
-  if (!iso) return null;
-  const days = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
-  if (days === 0) return "today";
-  if (days === 1) return "1d ago";
-  return `${days}d ago`;
-}
 
 const SID_KEY = "agent_sid_home";
 
@@ -78,6 +46,7 @@ export default function Chat() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile>({});
   const [tailorDismissed, setTailorDismissed] = useState(false);
+  const resourceStore = useConversationResources();
   const lastQuestion = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -120,9 +89,11 @@ export default function Chat() {
       if (data.ask) {
         setMessages((curr) => [...curr, { role: "assistant", text: data.ask!, isAsk: true }]);
       } else if (data.answer_text) {
+        const returnedCards = Array.isArray(data.cards) ? data.cards : [];
+        resourceStore.append(returnedCards);
         setMessages((curr) => [
           ...curr,
-          { role: "assistant", text: data.answer_text!, cards: data.cards ?? [] },
+          { role: "assistant", text: data.answer_text!, hasResources: returnedCards.length > 0 },
         ]);
       } else {
         setMessages((curr) => [
@@ -171,9 +142,10 @@ export default function Chat() {
     profile.has_instate === undefined &&
     last?.role === "assistant" &&
     !last.isAsk &&
-    (last.cards?.length ?? 0) > 0;
+    last.hasResources === true;
 
   const empty = messages.length === 0;
+  const hasResources = resourceStore.totalCount > 0;
 
   /* ---------- empty state: land & ask ---------- */
 
@@ -248,8 +220,13 @@ export default function Chat() {
 
   return (
     <div className="flex w-full flex-1 flex-col">
-      <div className="mx-auto w-full max-w-2xl flex-1 px-4 pb-56 pt-10">
-        <div className="space-y-5">
+      <div
+        className={`mx-auto flex w-full flex-1 gap-6 px-4 pb-56 pt-10 ${
+          hasResources ? "max-w-6xl" : "max-w-2xl"
+        }`}
+      >
+        <div className="min-w-0 flex-1">
+          <div data-testid="chat-transcript" className="space-y-5">
           {messages.map((m, i) =>
             m.role === "user" ? (
               <div key={i} className="flex justify-end">
@@ -258,48 +235,8 @@ export default function Chat() {
                 </div>
               </div>
             ) : (
-              <div key={i} className="space-y-3">
+              <div key={i}>
                 <Markdown content={m.text} />
-
-                {m.cards && m.cards.length > 0 ? (
-                  <div className="space-y-2.5">
-                    {m.cards.map((c) => (
-                      <a
-                        key={c.url + c.name}
-                        href={c.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block rounded-2xl border border-line bg-card p-4 transition-colors hover:border-primary/50"
-                      >
-                        <p className="font-semibold text-heading">{c.name}</p>
-                        {c.why ? (
-                          <p className="mt-1 line-clamp-2 text-sm text-text/80">{c.why}</p>
-                        ) : null}
-                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                          {tagChips(c).map((t) => (
-                            <span
-                              key={t}
-                              className="rounded-full border border-line px-2.5 py-0.5 text-[11px] text-text/80"
-                            >
-                              {t}
-                            </span>
-                          ))}
-                        </div>
-                        <p className="mt-2 flex items-center gap-1 text-xs text-text/60">
-                          {c.verified ? (
-                            <>
-                              <BadgeCheck className="h-3.5 w-3.5 text-primary" />
-                              {c.authority ? `${c.authority} · ` : ""}verified{" "}
-                              {relTime(c.verified_at) ?? "recently"}
-                            </>
-                          ) : (
-                            <>{c.authority ? `${c.authority} · ` : ""}link check pending</>
-                          )}
-                        </p>
-                      </a>
-                    ))}
-                  </div>
-                ) : null}
               </div>
             )
           )}
@@ -365,47 +302,58 @@ export default function Chat() {
               </motion.div>
             ) : null}
           </AnimatePresence>
+          </div>
+          <div ref={endRef} className="h-24 scroll-mb-56" />
         </div>
-        <div ref={endRef} className="h-24 scroll-mb-56" />
+
+        <ResourcePanel store={resourceStore} />
       </div>
+
+      <ResourceBottomSheet store={resourceStore} />
 
       {/* floating composer */}
       <div className="fixed inset-x-0 bottom-0 z-20 pb-6 pt-3 shadow-[0_-18px_36px_rgb(var(--bg))]" style={{ backgroundColor: "rgb(var(--bg))" }}>
-        <form
-          className="relative mx-auto max-w-2xl px-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            ask(input);
-          }}
+        <div
+          className={`mx-auto w-full px-4 ${
+            hasResources ? "max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6" : "max-w-2xl"
+          }`}
         >
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onInput={(e) => {
-              const el = e.currentTarget;
-              el.style.height = "auto";
-              el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+          <form
+            className="relative min-w-0"
+            onSubmit={(e) => {
+              e.preventDefault();
+              ask(input);
             }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                ask(input);
-              }
-            }}
-            placeholder="Ask a follow-up…"
-            rows={1}
-            className="max-h-40 min-h-[48px] w-full resize-none rounded-3xl border border-line py-3 pl-5 pr-14 text-[15px] leading-6 text-heading shadow-card placeholder:text-text/50"
-            style={{ backgroundColor: "rgb(var(--card))" }}
-          />
-          <button
-            type="submit"
-            aria-label="Send"
-            disabled={!input.trim() || loading}
-            className="absolute right-6 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-white transition-opacity disabled:opacity-60"
           >
-            <ArrowUp className="h-4.5 w-4.5" />
-          </button>
-        </form>
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onInput={(e) => {
+                const el = e.currentTarget;
+                el.style.height = "auto";
+                el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  ask(input);
+                }
+              }}
+              placeholder="Ask a follow-up…"
+              rows={1}
+              className="max-h-40 min-h-[48px] w-full resize-none rounded-3xl border border-line py-3 pl-5 pr-14 text-[15px] leading-6 text-heading shadow-card placeholder:text-text/50"
+              style={{ backgroundColor: "rgb(var(--card))" }}
+            />
+            <button
+              type="submit"
+              aria-label="Send"
+              disabled={!input.trim() || loading}
+              className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-white transition-opacity disabled:opacity-60"
+            >
+              <ArrowUp className="h-4.5 w-4.5" />
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

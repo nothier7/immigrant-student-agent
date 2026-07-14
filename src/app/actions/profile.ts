@@ -31,7 +31,7 @@ export async function saveProfileAction(formData: FormData) {
     school: String(formData.get("school") || "ccny"),
   };
 
-  // Where to go on success (your form currently sets /ccny):contentReference[oaicite:2]{index=2}
+  // Where to go on success (the current onboarding form returns home).
   const successRedirect = String(formData.get("redirect") || "/profile");
 
   // 1) Update auth.user metadata so your existing pages keep working:contentReference[oaicite:3]{index=3}:contentReference[oaicite:4]{index=4}
@@ -61,6 +61,6 @@ export async function saveProfileAction(formData: FormData) {
     redirect(`/profile/setup?error=${encodeURIComponent(upsertError.message)}`);
   }
 
-  // 3) All good — head to success page (e.g., /ccny per your current form)
+  // 3) All good — head to the requested success page.
   redirect(successRedirect);
 }

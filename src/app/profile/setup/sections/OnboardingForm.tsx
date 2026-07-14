@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { saveProfileAction } from "@/app/actions/profile";
 
 export default function OnboardingForm({ email, name }: { email: string; name?: string }) {
@@ -55,7 +56,7 @@ export default function OnboardingForm({ email, name }: { email: string; name?: 
 
   return (
     <form action={saveProfileAction} className="space-y-5">
-      <input type="hidden" name="redirect" value="/ccny" />
+      <input type="hidden" name="redirect" value="/" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
@@ -155,7 +156,7 @@ export default function OnboardingForm({ email, name }: { email: string; name?: 
         >
           Save and continue
         </button>
-        <a href="/ccny" className="text-sm underline text-neutral-600 dark:text-neutral-400">Skip for now</a>
+        <Link href="/" className="text-sm underline text-neutral-600 dark:text-neutral-400">Skip for now</Link>
       </div>
     </form>
   );
